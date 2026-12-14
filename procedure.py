@@ -5,7 +5,8 @@ import sys
 
 import pickle
 
-INFERENCE = False # true for using existing model, false for training new model
+INFERENCE = False # true for inference only, false for training
+USE_EXISTING = False # true to use existing model, false to make new model
 
 if __name__ == "__main__":
     with open("vocab_and_pairs.pkl", "rb") as f:
@@ -14,11 +15,15 @@ if __name__ == "__main__":
     # if len(args) > 0:
     #     INFERENCE = True
 
-if __name__ == "__main__" and INFERENCE:
+if __name__ == "__main__" and (USE_EXISTING):
     with open("model.pkl", "rb") as f:
-        embedding_dim, hidden_dim, english_words, old_english_words, english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c = pickle.load(f)
+        epochs_done, embedding_dim, hidden_dim, english_words, old_english_words, english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c = pickle.load(f)
+    with open("data.pkl", "rb") as f:
+        training_data, val_data, test_data = pickle.load(f)
 
-if __name__ == "__main__" and not INFERENCE:
+if __name__ == "__main__" and not (USE_EXISTING):
+
+    epochs_done = 0
 
     random.shuffle(p)
 
@@ -207,18 +212,18 @@ def decoder(last_encoder_hidden, encoder_hiddens):
         prev_embedding = embedding_retrieval(word_index, 1)
     return result
 
-
+epochs_to_do = 10
 
 
 # TODO Batch collecting if we have time?
-
 # Train model
 def training():
     params = [english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c]
     for p in params:
         p.requires_grad_(True)
     optimizer = torch.optim.Adam(params, lr=0.05)
-    for epoch in range(10):
+    for epoch in range(epochs_to_do):
+        total_losses = []
         for pair in training_data:
             eng_sentence, old_eng_sentence = pair
 
@@ -258,15 +263,20 @@ def training():
             losses_tensor = torch.stack(losses)
             logp = torch.log_softmax(losses_tensor, dim=0)
             loss = -logp.mean()
+            total_losses.append(float(loss))
             loss.backward()
             optimizer.step()
+        mean_loss = float(torch.mean(loss))
+        print("Epoch " + str(epochs_done + epoch + 1)+ " mean cross entropy loss " + str(mean_loss))
 
 if __name__ == "__main__" and not INFERENCE:
 
     training()
 
     with open("model.pkl", "wb") as f:
-        pickle.dump((embedding_dim, hidden_dim, english_words, old_english_words, english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c), f)
+        pickle.dump((epochs_done + epochs_to_do, embedding_dim, hidden_dim, english_words, old_english_words, english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c), f)
+    with open("data.pkl", "wb") as f:
+        pickle.dump((training_data, val_data, test_data), f)
 
 if __name__ == "__main__":
     # Example sentence
