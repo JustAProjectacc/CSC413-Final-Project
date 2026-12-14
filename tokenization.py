@@ -12,14 +12,14 @@ import pandas as pd
 # import torch.nn as nn
 import numpy as np
 
-def tokenize(vocab: dict[str, list], org: str, which: int): # tokenize a word into integer using vocat,
-    if (org not in vocab): # add new word
+def tokenize(vocab: dict[str, list], org: str, which: int): # tokenize a word into integer using vocab,
+    if (org not in vocab): # add new word if not present
         vocab[org] = [vocab["<COUNTS>"][0], -1, -1]
         vocab["<COUNTS>"][0] += 1
     if (vocab[org][which] == -1): # add language specific token for which
         vocab[org][which] = vocab["<COUNTS>"][which]
         vocab["<COUNTS>"][which] += 1
-    return vocab[org]
+    return vocab[org] # return id of word
 
 def vocab_and_tokenize_words(data: csv.DictReader):
     vocab = {"<COUNTS>": [2, 2, 2], "<SOS>": [0, 0, 0], "<EOS>": [1, 1, 1]} # vocab dictionary
@@ -30,10 +30,11 @@ def vocab_and_tokenize_words(data: csv.DictReader):
         eng_texts = row["translation"].strip().lower()
         old_texts = row["original"].strip().lower()
         # use https://pythex.org/ to text regex
-        eng_sentences = list(filter(None,re.split(r'([.!?\;\:])+|-\s+', eng_texts)))
+        # split paragraphs of text into sentences
+        eng_sentences = list(filter(None,re.split(r'([.!?\;\:])+|-\s+', eng_texts))) 
         old_sentences = list(filter(None,re.split(r'([.!?\;\:])+|-\s+', old_texts)))
         if (len(eng_sentences) == len(old_sentences)): # throw out cases where sentence count don't match
-            for i in range(len(eng_sentences)):
+            for i in range(len(eng_sentences)): # tokenize per sentence
                 eng_text = eng_sentences[i].split()
                 eng_text[:] = [x if x != "&" else "and" for x in eng_text] # replace instances of & with and
                 old_text = old_sentences[i].split()
