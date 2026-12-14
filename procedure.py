@@ -1,70 +1,99 @@
 import random
 import math
 import torch
+import sys
 
 import pickle
-with open("vocab_and_pairs.pkl", "rb") as f:
-    X, p = pickle.load(f)
 
-# TODO Find a better way to generate a random number, still testing for now
-random.seed(42)
-random.shuffle(p)
+INFERENCE = False # true for using existing model, false for training new model
 
-num_sentence_pairs = len(p)
+if __name__ == "__main__":
+    with open("vocab_and_pairs.pkl", "rb") as f:
+        X, p = pickle.load(f)
+    # args = sys.argv[1:]
+    # if len(args) > 0:
+    #     INFERENCE = True
 
-# Split the dataset into Training, Validation and Test
-training_size = math.floor(num_sentence_pairs*0.8)
-val_size = math.floor(num_sentence_pairs*0.1)
-test_size = num_sentence_pairs - training_size - val_size
+if __name__ == "__main__" and INFERENCE:
+    with open("model.pkl", "rb") as f:
+        embedding_dim, hidden_dim, english_words, old_english_words, english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c = pickle.load(f)
 
-training_data = p[:training_size]
-val_data = p[training_size:training_size + val_size]
-test_data = p[training_size + val_size:]
+if __name__ == "__main__" and not INFERENCE:
+
+    random.shuffle(p)
+
+    num_sentence_pairs = len(p)
+
+    # Split the dataset into Training, Validation and Test
+    training_size = math.floor(num_sentence_pairs*0.8)
+    val_size = math.floor(num_sentence_pairs*0.1)
+    test_size = num_sentence_pairs - training_size - val_size
+
+    training_data = p[:training_size]
+    val_data = p[training_size:training_size + val_size]
+    test_data = p[training_size + val_size:]
 
 
-# Build encoder
-all_words = list(X.keys())
+    # Build encoder
+    all_words = list(X.keys())
 
-vocab_size_english = X['<COUNTS>'][1]
-vocab_size_old_english = X['<COUNTS>'][2]
+    vocab_size_english = X['<COUNTS>'][1]
+    vocab_size_old_english = X['<COUNTS>'][2]
 
-# In case if needed to obtain the words, seperates the words in each vocabulary
-english_words = []
-old_english_words = []
-for word in all_words:
-    if word == '<COUNTS>':
-        continue
-    if X[word][1] != -1:
-        english_words.append(word)
-    if X[word][2] != -1:
-        old_english_words.append(word)
+    # In case if needed to obtain the words, seperates the words in each vocabulary
+    english_words = []
+    old_english_words = []
+    for word in all_words:
+        if word == '<COUNTS>':
+            continue
+        if X[word][1] != -1:
+            english_words.append(word)
+        if X[word][2] != -1:
+            old_english_words.append(word)
 
-# TODO May need to experiment with these?
-embedding_dim = 16
-hidden_dim = 32
+    # TODO May need to experiment with these?
+    embedding_dim = 16
+    hidden_dim = 32
 
-# Initialize embeddings randomly to be learned later
-english_embeddings = torch.randn(
-    vocab_size_english,
-    embedding_dim
-) * 0.01
-old_english_embeddings = torch.randn(
-    vocab_size_old_english,
-    embedding_dim
-) * 0.01
+    # Initialize embeddings randomly to be learned later
+    english_embeddings = torch.randn(
+        vocab_size_english,
+        embedding_dim
+    ) * 0.01
+    old_english_embeddings = torch.randn(
+        vocab_size_old_english,
+        embedding_dim
+    ) * 0.01
 
-# Initialize weights and bias to be trained
-u = torch.randn(
-    embedding_dim,
-    hidden_dim
-) * 0.01
+    # Initialize weights and bias to be trained
+    u = torch.randn(
+        embedding_dim,
+        hidden_dim
+    ) * 0.01
 
-w = torch.randn(
-    hidden_dim,
-    hidden_dim
-) * 0.01
+    w = torch.randn(
+        hidden_dim,
+        hidden_dim
+    ) * 0.01
 
-b = torch.zeros(hidden_dim)
+    b = torch.zeros(hidden_dim)
+
+    # Initialize weights and bias randomly, need to be trained
+    u_decoder = torch.randn(
+        embedding_dim + hidden_dim,
+        hidden_dim
+    ) * 0.01
+    w_decoder = torch.randn(
+        hidden_dim,
+        hidden_dim
+    ) * 0.01
+    b_decoder = torch.zeros(hidden_dim)
+
+    v = torch.randn(
+        hidden_dim,
+        vocab_size_old_english
+    )
+    c = torch.zeros(vocab_size_old_english)
 
 def embedding_retrieval(word_id, language):
     """
@@ -117,23 +146,6 @@ def attention(Q, K, V):
 
 
 # Decoder section
-
-# Initialize weights and bias randomly, need to be trained
-u_decoder = torch.randn(
-    embedding_dim + hidden_dim,
-    hidden_dim
-) * 0.01
-w_decoder = torch.randn(
-    hidden_dim,
-    hidden_dim
-) * 0.01
-b_decoder = torch.zeros(hidden_dim)
-
-v = torch.randn(
-    hidden_dim,
-    vocab_size_old_english
-)
-c = torch.zeros(vocab_size_old_english)
 
 # Decoder can start from the last hidden state
 
@@ -196,73 +208,83 @@ def decoder(last_encoder_hidden, encoder_hiddens):
     return result
 
 
-params = [english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c]
-for p in params:
-    p.requires_grad_(True)
-optimizer = torch.optim.Adam(params, lr=0.05)
+
 
 # TODO Batch collecting if we have time?
 
 # Train model
 def training():
-    for pair in training_data:
-        eng_sentence, old_eng_sentence = pair
+    params = [english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c]
+    for p in params:
+        p.requires_grad_(True)
+    optimizer = torch.optim.Adam(params, lr=0.05)
+    for epoch in range(10):
+        for pair in training_data:
+            eng_sentence, old_eng_sentence = pair
 
-        hiddens, last_hidden = encoder(eng_sentence)
+            hiddens, last_hidden = encoder(eng_sentence)
 
-        # Decoder step
-        losses = []
+            # Decoder step
+            losses = []
 
-        # starting embedding is for <SOS>
-        prev_embedding = embedding_retrieval(0, 1)
-        prev_word = '<SOS>'
+            # starting embedding is for <SOS>
+            prev_embedding = embedding_retrieval(0, 1)
+            prev_word = '<SOS>'
 
-        for i in range(len(old_eng_sentence)):
-            # i will be the current index of the word
-            # we will use i+1 to obtain information about the next word for teacher forcing
-            
-            logits, last_hidden = decoder_prediction(last_hidden, hiddens, prev_embedding)
+            for i in range(len(old_eng_sentence)):
+                # i will be the current index of the word
+                # we will use i+1 to obtain information about the next word for teacher forcing
+                
+                logits, last_hidden = decoder_prediction(last_hidden, hiddens, prev_embedding)
 
-            # Getting the word for ease of use
-            
-            # ensure we are not already at the expected <EOS>
-            if prev_word != '<EOS>':
-                next_word_value = old_eng_sentence[i+1]
-                if type(next_word_value) != int:
-                    index = next_word_value[2]
-                else:
-                    index = next_word_value
-                # Teacher forcing to set the next token to the next actual
-                # word in the sentence
-                prev_embedding = embedding_retrieval(index, 1)
-                prev_word = old_english_words[index]
+                # Getting the word for ease of use
+                
+                # ensure we are not already at the expected <EOS>
+                if prev_word != '<EOS>':
+                    next_word_value = old_eng_sentence[i+1]
+                    if type(next_word_value) != int:
+                        index = next_word_value[2]
+                    else:
+                        index = next_word_value
+                    # Teacher forcing to set the next token to the next actual
+                    # word in the sentence
+                    prev_embedding = embedding_retrieval(index, 1)
+                    prev_word = old_english_words[index]
 
-                # Next, add up for the loss
-                losses.append(logits[index])
+                    # Next, add up for the loss
+                    losses.append(logits[index])
 
-        # Calculate the cross-entropy loss
-        losses_tensor = torch.stack(losses)
-        logp = torch.log_softmax(losses_tensor, dim=0)
-        loss = -logp.mean()
-        loss.backward()
-        optimizer.step()
+            # Calculate the cross-entropy loss
+            losses_tensor = torch.stack(losses)
+            logp = torch.log_softmax(losses_tensor, dim=0)
+            loss = -logp.mean()
+            loss.backward()
+            optimizer.step()
 
+if __name__ == "__main__" and not INFERENCE:
 
-training()
+    training()
 
-# Example sentence
-input = "good morning glory"
+    with open("model.pkl", "wb") as f:
+        pickle.dump((embedding_dim, hidden_dim, english_words, old_english_words, english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c), f)
 
-# Convert to index form
-input_as_indices = [0]
-for word in input.split():
-    # Find the word in the vocabulary
-    if word in english_words:
-        # For now skipping unknown words
-        input_as_indices.append(X[word])
-input_as_indices.append(1)
+if __name__ == "__main__":
+    # Example sentence
+    input = "good morning glory"
+    # args = sys.argv[1:]
+    # if len(args) > 0:
+    #     input = " ".join(args)
 
-encoder_hiddens, last_encoder_hidden = encoder(input_as_indices)
-translation = decoder(last_encoder_hidden, encoder_hiddens)
+    # Convert to index form
+    input_as_indices = [0]
+    for word in input.split():
+        # Find the word in the vocabulary
+        if word in english_words:
+            # For now skipping unknown words
+            input_as_indices.append(X[word])
+    input_as_indices.append(1)
 
-print(translation)
+    encoder_hiddens, last_encoder_hidden = encoder(input_as_indices)
+    translation = decoder(last_encoder_hidden, encoder_hiddens)
+
+    print(translation)
