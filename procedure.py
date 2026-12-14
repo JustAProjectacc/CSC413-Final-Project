@@ -1,0 +1,268 @@
+import random
+import math
+import torch
+
+import pickle
+with open("vocab_and_pairs.pkl", "rb") as f:
+    X, p = pickle.load(f)
+
+# TODO Find a better way to generate a random number, still testing for now
+random.seed(42)
+random.shuffle(p)
+
+num_sentence_pairs = len(p)
+
+# Split the dataset into Training, Validation and Test
+training_size = math.floor(num_sentence_pairs*0.8)
+val_size = math.floor(num_sentence_pairs*0.1)
+test_size = num_sentence_pairs - training_size - val_size
+
+training_data = p[:training_size]
+val_data = p[training_size:training_size + val_size]
+test_data = p[training_size + val_size:]
+
+
+# Build encoder
+all_words = list(X.keys())
+
+vocab_size_english = X['<COUNTS>'][1]
+vocab_size_old_english = X['<COUNTS>'][2]
+
+# In case if needed to obtain the words, seperates the words in each vocabulary
+english_words = []
+old_english_words = []
+for word in all_words:
+    if word == '<COUNTS>':
+        continue
+    if X[word][1] != -1:
+        english_words.append(word)
+    if X[word][2] != -1:
+        old_english_words.append(word)
+
+# TODO May need to experiment with these?
+embedding_dim = 16
+hidden_dim = 32
+
+# Initialize embeddings randomly to be learned later
+english_embeddings = torch.randn(
+    vocab_size_english,
+    embedding_dim
+) * 0.01
+old_english_embeddings = torch.randn(
+    vocab_size_old_english,
+    embedding_dim
+) * 0.01
+
+# Initialize weights and bias to be trained
+u = torch.randn(
+    embedding_dim,
+    hidden_dim
+) * 0.01
+
+w = torch.randn(
+    hidden_dim,
+    hidden_dim
+) * 0.01
+
+b = torch.zeros(hidden_dim)
+
+def embedding_retrieval(word_id, language):
+    """
+    word_id - index of the word in its language
+    language - 0 for English, 1 for Old English
+    """
+    if language == 0:
+        return english_embeddings[word_id]
+    return old_english_embeddings[word_id]
+
+def encoder(sentence):
+    """Vanilla tanh RNN. Returns all hidden states and the latest one.
+
+    Arguments:
+        sentence -- List of tokens representing an English sentence
+    """
+    hs = []
+    h = torch.zeros(hidden_dim)
+
+    for word in sentence:
+        if type(word) != int:
+            word_index = word[1]
+        else:
+            word_index = word
+        # Get its embedding
+        word_embedding = embedding_retrieval(word_index, 0)
+      
+        z = word_embedding @ u + h @ w + b
+        h = torch.tanh(z)
+        hs.append(h)
+    result = torch.stack(hs)
+    return result, result[-1]
+
+
+# Attention section:
+def attention(Q, K, V):
+    """Scaled dot-product attention. Returns the context vector C.
+
+    Arguments:
+        Q    -- Decoder hidden state
+        K    -- Encoder outputs, pass in the hidden states obtained during the encoding
+        V    -- Encoder outputs, pass in the hidden states obtained during the encoding
+    Returns:
+        C -- context vector
+    """
+    s = (Q @ K.T)/math.sqrt(Q.shape[-1])
+    A = torch.softmax(s, dim=-1)
+    C = A @ V
+    return C
+
+
+# Decoder section
+
+# Initialize weights and bias randomly, need to be trained
+u_decoder = torch.randn(
+    embedding_dim + hidden_dim,
+    hidden_dim
+) * 0.01
+w_decoder = torch.randn(
+    hidden_dim,
+    hidden_dim
+) * 0.01
+b_decoder = torch.zeros(hidden_dim)
+
+v = torch.randn(
+    hidden_dim,
+    vocab_size_old_english
+)
+c = torch.zeros(vocab_size_old_english)
+
+# Decoder can start from the last hidden state
+
+def decoder_prediction(hidden, encoder_hiddens, prev_embedding):
+    """
+    Performs decoder steps to get the next hidden state,
+    and the predicted word
+
+    TODO if have time call it from the decoder function
+    """
+    context = attention(
+        hidden,
+        encoder_hiddens,
+        encoder_hiddens
+    )
+    x_decoder = torch.cat([prev_embedding, context])
+    hidden = torch.tanh(
+        x_decoder @ u_decoder + hidden @ w_decoder + b_decoder
+    )
+    z = hidden @ v + c
+    return z, hidden
+
+
+def decoder(last_encoder_hidden, encoder_hiddens):
+    """
+    Generation of the sentence and tokens
+    """
+
+    # Start from <SOS>
+    prev_embedding = embedding_retrieval(0, 1)
+    hidden = last_encoder_hidden
+
+    result = []
+
+    # Going with a maximum sentence length of 10 for now
+    for _ in range(10):
+
+        # Attention calculation
+        context = attention(
+            hidden,
+            encoder_hiddens,
+            encoder_hiddens
+        )
+
+        x_decoder = torch.cat([prev_embedding, context])
+
+        hidden = torch.tanh(
+           x_decoder @ u_decoder + hidden @ w_decoder + b_decoder
+        )
+
+        z = hidden @ v + c
+        word_index = torch.argmax(z).item()
+
+        # Need to get the word
+        word_to_use = old_english_words[word_index]
+        result.append(word_to_use)
+        if word_to_use == "<EOS>":
+            break
+        prev_embedding = embedding_retrieval(word_index, 1)
+    return result
+
+
+params = [english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c]
+for p in params:
+    p.requires_grad_(True)
+optimizer = torch.optim.Adam(params, lr=0.05)
+
+# TODO Batch collecting if we have time?
+
+# Train model
+def training():
+    for pair in training_data:
+        eng_sentence, old_eng_sentence = pair
+
+        hiddens, last_hidden = encoder(eng_sentence)
+
+        # Decoder step
+        losses = []
+
+        # starting embedding is for <SOS>
+        prev_embedding = embedding_retrieval(0, 1)
+        prev_word = '<SOS>'
+
+        for i in range(len(old_eng_sentence)):
+            # i will be the current index of the word
+            # we will use i+1 to obtain information about the next word for teacher forcing
+            
+            logits, last_hidden = decoder_prediction(last_hidden, hiddens, prev_embedding)
+
+            # Getting the word for ease of use
+            
+            # ensure we are not already at the expected <EOS>
+            if prev_word != '<EOS>':
+                next_word_value = old_eng_sentence[i+1]
+                if type(next_word_value) != int:
+                    index = next_word_value[2]
+                else:
+                    index = next_word_value
+                # Teacher forcing to set the next token to the next actual
+                # word in the sentence
+                prev_embedding = embedding_retrieval(index, 1)
+                prev_word = old_english_words[index]
+
+                # Next, add up for the loss
+                losses.append(logits[index])
+
+        # Calculate the cross-entropy loss
+        losses_tensor = torch.stack(losses)
+        logp = torch.log_softmax(losses_tensor, dim=0)
+        loss = -logp.mean()
+        loss.backward()
+        optimizer.step()
+
+
+training()
+
+# Example sentence
+input = "good morning glory"
+
+# Convert to index form
+input_as_indices = [0]
+for word in input.split():
+    # Find the word in the vocabulary
+    if word in english_words:
+        # For now skipping unknown words
+        input_as_indices.append(X[word])
+input_as_indices.append(1)
+
+encoder_hiddens, last_encoder_hidden = encoder(input_as_indices)
+translation = decoder(last_encoder_hidden, encoder_hiddens)
+
+print(translation)
