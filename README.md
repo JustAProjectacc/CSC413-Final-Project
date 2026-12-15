@@ -59,6 +59,9 @@ Data: - Describe the source of your data - Provide summary statistics of your da
 
 Training: - The training curve of your final model - A description how you tuned hyper-parameters
 
+Training curve: 
+![Model Loss Over 30 Epochs of Training](Model-Loss-Over-30-Epochs-of-Training.png)
+
 Results: - Describe the quantitative measure that you are using to evaluate your result - Describe the quantitative and qualitative results - A justification that your implemented method performed reasonably, given the difficulty of the problem—or a hypothesis for why it doesn’t (this is extremely important)
 
 Ethical Consideration: - Description of a use of the system that could give rise to ethical issues. Are there limitations of your model? Your training data?
