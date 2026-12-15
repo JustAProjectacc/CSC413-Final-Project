@@ -6,7 +6,8 @@ import sys
 import pickle
 
 INFERENCE = False # true for inference only, false for training
-USE_EXISTING = False # true to use existing model, false to make new model
+USE_EXISTING = True # true to use existing model, false to make new model
+REPORT_VALID_AND_TEST = True # true for reporting validation and test loss
 
 if __name__ == "__main__":
     with open("vocab_and_pairs.pkl", "rb") as f:
@@ -16,10 +17,13 @@ if __name__ == "__main__":
     #     INFERENCE = True
 
 if __name__ == "__main__" and (USE_EXISTING):
-    with open("model.pkl", "rb") as f:
-        epochs_done, embedding_dim, hidden_dim, english_words, old_english_words, english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c = pickle.load(f)
-    with open("data.pkl", "rb") as f:
-        training_data, val_data, test_data = pickle.load(f)
+    try:
+        with open("model.pkl", "rb") as f:
+            epochs_done, embedding_dim, hidden_dim, english_words, old_english_words, english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c = pickle.load(f)
+        with open("data.pkl", "rb") as f:
+            training_data, val_data, test_data = pickle.load(f)
+    except:
+        USE_EXISTING = False
 
 if __name__ == "__main__" and not (USE_EXISTING):
 
@@ -213,6 +217,42 @@ def decoder(last_encoder_hidden, encoder_hiddens):
 
 epochs_to_do = 10
 
+def iteration(pair):
+    eng_sentence, old_eng_sentence = pair
+    
+    hiddens, last_hidden = encoder(eng_sentence)
+
+    # Decoder step
+    losses = []
+
+    # starting embedding is for <SOS>
+    prev_embedding = embedding_retrieval(0, 1)
+    prev_word = '<SOS>'
+
+    for i in range(len(old_eng_sentence)):
+        # i will be the current index of the word
+        # we will use i+1 to obtain information about the next word for teacher forcing
+        
+        logits, last_hidden = decoder_prediction(last_hidden, hiddens, prev_embedding)
+
+        # Getting the word for ease of use
+        
+        # ensure we are not already at the expected <EOS>
+        if prev_word != '<EOS>':
+            next_word_value = old_eng_sentence[i+1]
+            if type(next_word_value) != int:
+                index = next_word_value[2]
+            else:
+                index = next_word_value
+            # Teacher forcing to set the next token to the next actual
+            # word in the sentence
+            prev_embedding = embedding_retrieval(index, 1)
+            prev_word = old_english_words[index]
+
+            # Next, add up for the loss
+            # losses.append(logits[index])
+            losses.append(-logits.log_softmax(dim=0)[index])
+    return losses
 
 # TODO Batch collecting if we have time?
 # Train model
@@ -222,42 +262,9 @@ def training():
         p.requires_grad_(True)
     optimizer = torch.optim.Adam(params, lr=0.002)
     for epoch in range(epochs_to_do):
-        total_loss = 0.0
+        total_train_loss = 0.0
         for pair in training_data:
-            eng_sentence, old_eng_sentence = pair
-
-            hiddens, last_hidden = encoder(eng_sentence)
-
-            # Decoder step
-            losses = []
-
-            # starting embedding is for <SOS>
-            prev_embedding = embedding_retrieval(0, 1)
-            prev_word = '<SOS>'
-
-            for i in range(len(old_eng_sentence)):
-                # i will be the current index of the word
-                # we will use i+1 to obtain information about the next word for teacher forcing
-                
-                logits, last_hidden = decoder_prediction(last_hidden, hiddens, prev_embedding)
-
-                # Getting the word for ease of use
-                
-                # ensure we are not already at the expected <EOS>
-                if prev_word != '<EOS>':
-                    next_word_value = old_eng_sentence[i+1]
-                    if type(next_word_value) != int:
-                        index = next_word_value[2]
-                    else:
-                        index = next_word_value
-                    # Teacher forcing to set the next token to the next actual
-                    # word in the sentence
-                    prev_embedding = embedding_retrieval(index, 1)
-                    prev_word = old_english_words[index]
-
-                    # Next, add up for the loss
-                    # losses.append(logits[index])
-                    losses.append(-logits.log_softmax(dim=0)[index])
+            losses = iteration(pair)
 
             # Calculate the cross-entropy loss
             optimizer.zero_grad()
@@ -265,11 +272,27 @@ def training():
             # logp = torch.log_softmax(losses_tensor, dim=0)
             # loss = -logp.mean()
             loss = torch.stack(losses).mean()
-            total_loss += (float(loss))
+            total_train_loss += (float(loss))
             loss.backward()
             optimizer.step()
-        mean_loss = total_loss / len(training_data)
-        print("Epoch " + str(epochs_done + epoch + 1)+ " mean cross entropy loss " + str(mean_loss))
+        
+        mean_train_loss = total_train_loss / len(training_data)
+        print("Epoch " + str(epochs_done + epoch + 1)+ " mean cross entropy training loss " + str(mean_train_loss))
+        if (REPORT_VALID_AND_TEST):
+            total_val_loss = 0.0
+            for pair in val_data:
+                losses = iteration(pair)
+                loss = torch.stack(losses).mean()
+                total_val_loss += (float(loss))
+            total_test_loss = 0.0
+            for pair in test_data:
+                losses = iteration(pair)
+                loss = torch.stack(losses).mean()
+                total_test_loss += (float(loss))
+            mean_val_loss = total_val_loss / len(val_data)
+            mean_test_loss = total_test_loss / len(test_data)
+            print("Epoch " + str(epochs_done + epoch + 1)+ " mean cross entropy validation loss " + str(mean_val_loss))
+            print("Epoch " + str(epochs_done + epoch + 1)+ " mean cross entropy test loss " + str(mean_test_loss))
 
 if __name__ == "__main__" and not INFERENCE:
 
