@@ -1,0 +1,21 @@
+# examples of test set input and output compared to ground truth
+English input sentence: ['let', 'us', 'go', 'into', 'the', 'forest', 'into', 'the', 'shelter', 'of', 'this', 'wood']
+Old English output (predicted): ['forþon', 'ic', 'engel', 'feor', 'ac', 'ic', 'on', 'þam', 'burgwarum', 'nægla', 'ymbutan', 'on', 'þritig', 'wintergerimes', 'weoruld', 'hyldo', 'ge', 'on', 'þyssum', 'willum', 'þæs', 'gehyran', 'habbað', 'we', 'me', 'an', 'ne', 'magun', 'willan', 'in', 'godcundum', 'secga', 'dæda']
+Old English output (ground truth): ['uton', 'gan', 'on', 'þysne', 'weald', 'innan', 'on', 'þisses', 'holtes', 'hleo']
+English input sentence: ['reveal', 'your', 'means', 'and', 'your', 'might', 'now', 'that', 'the', 'chaldeans', 'have', 'asked', 'you—', 'and', 'also', 'all', 'these', 'many', 'folk—', 'that', 'you', 'are', 'alone', 'the', 'eternal', 'lord', 'victory-bold', 'enthroned', 'and', 'the', 'true', 'measurer', 'the', 'wielder', 'of', 'glory', 'and', 'the', 'worldly', 'creation']
+Old English output (predicted): ['þeah', 'þe', 'ær', 'ne', 'wæs', 'god', 'fore', 'willan', 'in', 'worulde']
+Old English output (ground truth): ['gecyð', 'cræft', 'ond', 'meaht', 'nu', 'þec', 'caldeas', 'ond', 'eac', 'fela', 'folca', 'gefregen', 'habban', 'þæt', 'þu', 'ana', 'eart', 'ece', 'dryhten', 'sigerof', 'settend', 'ond', 'soð', 'meotod', 'wuldres', 'waldend', 'ond', 'woruldsceafta']
+English input sentence: ['every', 'tree', 'a', 'winner', 'and', 'this', 'one', 'most', 'of', 'all', '—', 'and', 'here', 'i', 'was', 'splattered', 'with', 'sin', 'impaled', 'on', 'my', 'imperfections']
+Old English output (predicted): ['nis', 'me', 'feor', 'scealt', 'ic', 'me', 'to', 'soðe', 'þara', 'wæs', 'on', 'þæt', 'geara', 'lond', 'beorgan', 'þa', 'ic', 'hyldo', 'grim', 'hæbbe', 'rihte', 'seolf', 'fah', 'gif', 'me', 'se', 'þe', 'him', 'me', 'mægenes', 'behofað', 'mon', 'habban', 'þæt', 'he', 'nalas', 'deofla', 'menego', 'under', 'heofenrices', 'geweald', 'mid', 'me', 'fæder', 'selle', 'wilna', 'wæstme', 'þam', 'þe', 'fæder', 'wið', 'me', 'gað', 'fromlice', 'þæt', 'ic', 'laste', 'gehwylc', 'soðfæst']
+Old English output (ground truth): ['syllic', 'wæs', 'se', 'sigebeam', 'ond', 'ic', 'synnum', 'fah', 'forwunded', 'mid', 'wommum']
+English input sentence: ['then', 'to', 'him', 'the', 'lord', 'of', 'victories', 'himself', 'answered']
+Old English output (predicted): ['him', 'him', 'ædre', 'to', 'bæle', 'in', 'geardagum']
+Old English output (ground truth): ['him', 'þa', 'selfa', 'oncwæð', 'sigora', 'drihten']
+English input sentence: ['the', 'abraham', 'answered']
+Old English output (predicted): ['æðele', 'þa']
+Old English output (ground truth): ['abraham', 'þa', 'andswarode']
+
+# best example I can find in the test set, where first 2 output words match
+English input sentence: ['hrothgar', 'gave', 'reply', 'the', 'helmet', 'of', 'the', 'scyldings']
+Old English output (predicted): ['hroðgar', 'maþelode', 'and', 'fah', 'warað', 'rodera', 'wita', 'ond', 'forþon', 'nis', 'nu', 'hafað', 'fæder', 'mid', 'frean', 'eac']
+Old English output (ground truth): ['hroðgar', 'maþelode', 'helm', 'scyldinga']
