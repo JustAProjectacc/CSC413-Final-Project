@@ -220,7 +220,7 @@ def training():
     params = [english_embeddings, old_english_embeddings, u, w, b, u_decoder, w_decoder, b_decoder, v, c]
     for p in params:
         p.requires_grad_(True)
-    optimizer = torch.optim.Adam(params, lr=0.05)
+    optimizer = torch.optim.Adam(params, lr=0.002)
     for epoch in range(epochs_to_do):
         total_loss = 0.0
         for pair in training_data:
