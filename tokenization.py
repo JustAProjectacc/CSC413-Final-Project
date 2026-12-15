@@ -50,6 +50,8 @@ def vocab_and_tokenize_words(data: csv.DictReader):
                 for w in old_words:
                     old_tokens.append(tokenize(vocab, w, 2))
                 old_tokens.append(1)
+                if (len(eng_tokens) < 3 or len(old_tokens) < 3):
+                    continue
                 pairs.append([eng_tokens, old_tokens])
         else:
             print(str(row_num) + " " + str(len(eng_sentences)) + " " + str(len(old_sentences)))

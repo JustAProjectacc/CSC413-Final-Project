@@ -46,15 +46,15 @@ if __name__ == "__main__" and not (USE_EXISTING):
     vocab_size_old_english = X['<COUNTS>'][2]
 
     # In case if needed to obtain the words, seperates the words in each vocabulary
-    english_words = []
-    old_english_words = []
+    english_words = [None] * (vocab_size_english)
+    old_english_words = [None] * (vocab_size_old_english)
     for word in all_words:
         if word == '<COUNTS>':
             continue
         if X[word][1] != -1:
-            english_words.append(word)
+            english_words[X[word][1]] = word
         if X[word][2] != -1:
-            old_english_words.append(word)
+            old_english_words[X[word][2]] = word
 
     # TODO May need to experiment with these?
     embedding_dim = 16
@@ -185,8 +185,7 @@ def decoder(last_encoder_hidden, encoder_hiddens):
 
     result = []
 
-    # Going with a maximum sentence length of 10 for now
-    for _ in range(10):
+    for _ in range(60):
 
         # Attention calculation
         context = attention(
@@ -223,7 +222,7 @@ def training():
         p.requires_grad_(True)
     optimizer = torch.optim.Adam(params, lr=0.05)
     for epoch in range(epochs_to_do):
-        total_losses = []
+        total_loss = 0.0
         for pair in training_data:
             eng_sentence, old_eng_sentence = pair
 
@@ -257,16 +256,19 @@ def training():
                     prev_word = old_english_words[index]
 
                     # Next, add up for the loss
-                    losses.append(logits[index])
+                    # losses.append(logits[index])
+                    losses.append(-logits.log_softmax(dim=0)[index])
 
             # Calculate the cross-entropy loss
-            losses_tensor = torch.stack(losses)
-            logp = torch.log_softmax(losses_tensor, dim=0)
-            loss = -logp.mean()
-            total_losses.append(float(loss))
+            optimizer.zero_grad()
+            # losses_tensor = torch.stack(losses)
+            # logp = torch.log_softmax(losses_tensor, dim=0)
+            # loss = -logp.mean()
+            loss = torch.stack(losses).mean()
+            total_loss += (float(loss))
             loss.backward()
             optimizer.step()
-        mean_loss = float(torch.mean(loss))
+        mean_loss = total_loss / len(training_data)
         print("Epoch " + str(epochs_done + epoch + 1)+ " mean cross entropy loss " + str(mean_loss))
 
 if __name__ == "__main__" and not INFERENCE:
