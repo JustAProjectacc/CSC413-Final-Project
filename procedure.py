@@ -263,6 +263,9 @@ def training():
     optimizer = torch.optim.Adam(params, lr=0.002)
     for epoch in range(epochs_to_do):
         total_train_loss = 0.0
+        best_loss = 999
+        best_pair = None
+        translation = ""
         for pair in training_data:
             losses = iteration(pair)
 
@@ -273,11 +276,28 @@ def training():
             # loss = -logp.mean()
             loss = torch.stack(losses).mean()
             total_train_loss += (float(loss))
+            if (loss < best_loss):
+                best_loss = loss
+                best_pair = pair
+                eng_sentence, old_eng_sentence = pair
+                encoder_hiddens, last_encoder_hidden = encoder(eng_sentence)
+                translation = decoder(last_encoder_hidden, encoder_hiddens)
             loss.backward()
             optimizer.step()
         
         mean_train_loss = total_train_loss / len(training_data)
         print("Epoch " + str(epochs_done + epoch + 1)+ " mean cross entropy training loss " + str(mean_train_loss))
+        eng_sentence, old_eng_sentence = best_pair
+        english_text = []
+        for token in eng_sentence[1:-1]:
+            english_text.append(english_words[token[1]])
+        old_eng_text = []
+        for token in old_eng_sentence[1:-1]:
+            old_eng_text.append(old_english_words[token[2]])
+        print("Best example in training set: ")
+        print("English input sentence: "+str(english_text))
+        print("Old English output (predicted)"+str(translation[:-1]))
+        print("Old English output (ground truth)"+str(old_eng_text))
         if (REPORT_VALID_AND_TEST):
             total_val_loss = 0.0
             for pair in val_data:
