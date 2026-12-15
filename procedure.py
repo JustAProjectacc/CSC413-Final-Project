@@ -8,6 +8,8 @@ import pickle
 INFERENCE = False # true for inference only, false for training
 USE_EXISTING = True # true to use existing model, false to make new model
 REPORT_VALID_AND_TEST = True # true for reporting validation and test loss
+GIVE_EXAMPLE = True # true to give examples of good training outputs
+FIND_EXACT_MATCHS = True # true to find examples of exact matchs between prediction and actual output
 
 if __name__ == "__main__":
     with open("vocab_and_pairs.pkl", "rb") as f:
@@ -264,8 +266,8 @@ def training():
     for epoch in range(epochs_to_do):
         total_train_loss = 0.0
         best_loss = 999
-        best_pair = None
-        translation = ""
+        best_pairs = []
+        translations = []
         for pair in training_data:
             losses = iteration(pair)
 
@@ -276,28 +278,52 @@ def training():
             # loss = -logp.mean()
             loss = torch.stack(losses).mean()
             total_train_loss += (float(loss))
-            if (loss < best_loss):
-                best_loss = loss
-                best_pair = pair
+            if (FIND_EXACT_MATCHS or (GIVE_EXAMPLE and float(loss) <= (best_loss+0.01))):
                 eng_sentence, old_eng_sentence = pair
                 encoder_hiddens, last_encoder_hidden = encoder(eng_sentence)
                 translation = decoder(last_encoder_hidden, encoder_hiddens)
+
+            if (GIVE_EXAMPLE and float(loss) <= (best_loss+0.01)):
+                if (float(loss) < best_loss-0.01):
+                    best_pairs.clear()
+                    translations.clear()
+                best_loss = min(float(loss), best_loss)
+                best_pairs.append(pair)
+                translations.append(translation)
+            if (FIND_EXACT_MATCHS):
+                old_eng_text = []
+                for token in old_eng_sentence[1:-1]:
+                    old_eng_text.append(old_english_words[token[2]])
+                if old_eng_text == translation[:-1]:
+                    english_text = []
+                    for token in eng_sentence[1:-1]:
+                        english_text.append(english_words[token[1]])
+                    old_eng_text = []
+                    for token in old_eng_sentence[1:-1]:
+                        old_eng_text.append(old_english_words[token[2]])
+                    print("English input sentence: "+str(english_text))
+                    print("Old English output (predicted): "+str(translation[:-1]))
+                    print("Old English output (ground truth): "+str(old_eng_text))
+
             loss.backward()
             optimizer.step()
         
         mean_train_loss = total_train_loss / len(training_data)
         print("Epoch " + str(epochs_done + epoch + 1)+ " mean cross entropy training loss " + str(mean_train_loss))
-        eng_sentence, old_eng_sentence = best_pair
-        english_text = []
-        for token in eng_sentence[1:-1]:
-            english_text.append(english_words[token[1]])
-        old_eng_text = []
-        for token in old_eng_sentence[1:-1]:
-            old_eng_text.append(old_english_words[token[2]])
-        print("Best example in training set: ")
-        print("English input sentence: "+str(english_text))
-        print("Old English output (predicted): "+str(translation[:-1]))
-        print("Old English output (ground truth): "+str(old_eng_text))
+        if GIVE_EXAMPLE:
+            print("Best examples in training set with loss around "+str(best_loss) +":")
+            for i in range(len(best_pairs)):
+                eng_sentence, old_eng_sentence = best_pairs[i]
+                english_text = []
+                for token in eng_sentence[1:-1]:
+                    english_text.append(english_words[token[1]])
+                old_eng_text = []
+                for token in old_eng_sentence[1:-1]:
+                    old_eng_text.append(old_english_words[token[2]])
+                print("English input sentence: "+str(english_text))
+                print("Old English output (predicted): "+str(translations[i][:-1]))
+                print("Old English output (ground truth): "+str(old_eng_text))
+        
         if (REPORT_VALID_AND_TEST):
             total_val_loss = 0.0
             for pair in val_data:
@@ -324,7 +350,7 @@ if __name__ == "__main__" and not INFERENCE:
         pickle.dump((training_data, val_data, test_data), f)
 
 if __name__ == "__main__":
-    # Example sentence
+    # Example sentence to do inference on
     input = "good morning glory"
     # args = sys.argv[1:]
     # if len(args) > 0:
