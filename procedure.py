@@ -6,10 +6,10 @@ import sys
 import pickle
 
 INFERENCE = False # true for inference only, false for training
-USE_EXISTING = True # true to use existing model, false to make new model
+USE_EXISTING = True # true to use existing model, false to make new model that replaces old model
 REPORT_VALID_AND_TEST = True # true for reporting validation and test loss
-GIVE_EXAMPLE = True # true to give examples of good training outputs
-FIND_EXACT_MATCHS = True # true to find examples of exact matchs between prediction and actual output
+GIVE_EXAMPLE = False # true to give examples of good outputs
+FIND_EXACT_MATCHS = False # true to find examples of exact matchs between prediction and actual output
 
 if __name__ == "__main__":
     with open("vocab_and_pairs.pkl", "rb") as f:
@@ -326,15 +326,67 @@ def training():
         
         if (REPORT_VALID_AND_TEST):
             total_val_loss = 0.0
+            best_loss = 999
+            best_pairs = []
+            translations = []
             for pair in val_data:
                 losses = iteration(pair)
                 loss = torch.stack(losses).mean()
                 total_val_loss += (float(loss))
+                if (GIVE_EXAMPLE and float(loss) <= (best_loss+0.01)):
+                    eng_sentence, old_eng_sentence = pair
+                    encoder_hiddens, last_encoder_hidden = encoder(eng_sentence)
+                    translation = decoder(last_encoder_hidden, encoder_hiddens)
+                    if (float(loss) < best_loss-0.01):
+                        best_pairs.clear()
+                        translations.clear()
+                    best_loss = min(float(loss), best_loss)
+                    best_pairs.append(pair)
+                    translations.append(translation)
+            if GIVE_EXAMPLE:
+                print("Best examples in valid set with loss around "+str(best_loss) +":")
+                for i in range(len(best_pairs)):
+                    eng_sentence, old_eng_sentence = best_pairs[i]
+                    english_text = []
+                    for token in eng_sentence[1:-1]:
+                        english_text.append(english_words[token[1]])
+                    old_eng_text = []
+                    for token in old_eng_sentence[1:-1]:
+                        old_eng_text.append(old_english_words[token[2]])
+                    print("English input sentence: "+str(english_text))
+                    print("Old English output (predicted): "+str(translations[i][:-1]))
+                    print("Old English output (ground truth): "+str(old_eng_text))
             total_test_loss = 0.0
+            best_loss = 999
+            best_pairs = []
+            translations = []
             for pair in test_data:
                 losses = iteration(pair)
                 loss = torch.stack(losses).mean()
                 total_test_loss += (float(loss))
+                if (GIVE_EXAMPLE and float(loss) <= (best_loss+0.01)):
+                    eng_sentence, old_eng_sentence = pair
+                    encoder_hiddens, last_encoder_hidden = encoder(eng_sentence)
+                    translation = decoder(last_encoder_hidden, encoder_hiddens)
+                    if (float(loss) < best_loss-0.01):
+                        best_pairs.clear()
+                        translations.clear()
+                    best_loss = min(float(loss), best_loss)
+                    best_pairs.append(pair)
+                    translations.append(translation)
+            if GIVE_EXAMPLE:
+                print("Best examples in test set with loss around "+str(best_loss) +":")
+                for i in range(len(best_pairs)):
+                    eng_sentence, old_eng_sentence = best_pairs[i]
+                    english_text = []
+                    for token in eng_sentence[1:-1]:
+                        english_text.append(english_words[token[1]])
+                    old_eng_text = []
+                    for token in old_eng_sentence[1:-1]:
+                        old_eng_text.append(old_english_words[token[2]])
+                    print("English input sentence: "+str(english_text))
+                    print("Old English output (predicted): "+str(translations[i][:-1]))
+                    print("Old English output (ground truth): "+str(old_eng_text))
             mean_val_loss = total_val_loss / len(val_data)
             mean_test_loss = total_test_loss / len(test_data)
             print("Epoch " + str(epochs_done + epoch + 1)+ " mean cross entropy validation loss " + str(mean_val_loss))
