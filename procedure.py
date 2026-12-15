@@ -296,8 +296,8 @@ def training():
             old_eng_text.append(old_english_words[token[2]])
         print("Best example in training set: ")
         print("English input sentence: "+str(english_text))
-        print("Old English output (predicted)"+str(translation[:-1]))
-        print("Old English output (ground truth)"+str(old_eng_text))
+        print("Old English output (predicted): "+str(translation[:-1]))
+        print("Old English output (ground truth): "+str(old_eng_text))
         if (REPORT_VALID_AND_TEST):
             total_val_loss = 0.0
             for pair in val_data:
