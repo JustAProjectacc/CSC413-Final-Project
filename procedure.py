@@ -44,12 +44,15 @@ if __name__ == "__main__" and not (USE_EXISTING):
     val_data = p[training_size:training_size + val_size]
     test_data = p[training_size + val_size:]
 
-
+    
     # Build encoder
     all_words = list(X.keys())
 
     vocab_size_english = X['<COUNTS>'][1]
     vocab_size_old_english = X['<COUNTS>'][2]
+
+    # print("vocab size english: "+str(vocab_size_english))
+    # print("vocab size old english: "+str(vocab_size_old_english))
 
     # In case if needed to obtain the words, seperates the words in each vocabulary
     english_words = [None] * (vocab_size_english)
