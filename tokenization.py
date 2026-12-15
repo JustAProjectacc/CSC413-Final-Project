@@ -7,10 +7,10 @@ import pickle
 import re
 import string
 
-import pandas as pd
+# import pandas as pd
 # import torch
 # import torch.nn as nn
-import numpy as np
+# import numpy as np
 
 def tokenize(vocab: dict[str, list], org: str, which: int): # tokenize a word into integer using vocab,
     if (org not in vocab): # add new word if not present
