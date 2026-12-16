@@ -407,9 +407,11 @@ if __name__ == "__main__" and not INFERENCE:
 if __name__ == "__main__":
     # Example sentence to do inference on
     input = "good morning glory"
-    # args = sys.argv[1:]
-    # if len(args) > 0:
-    #     input = " ".join(args)
+    args = sys.argv[1:]
+    if len(args) > 0:
+        input = " ".join(args).lower()
+
+    print("Input sentence: "+input)
 
     # Convert to index form
     input_as_indices = [0]
@@ -424,3 +426,4 @@ if __name__ == "__main__":
     translation = decoder(last_encoder_hidden, encoder_hiddens)
 
     print(translation)
+    print("Output sentence: "+" ".join(translation[:-1]))
