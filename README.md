@@ -2,6 +2,16 @@
 
 An encoder-decoder RNN with attention model that aims to translate English sentences into Old English. 
 
+Running the scripts:
+
+Run the scripts on Python 3 with all of the approiate packages installed.
+
+Run "python3 tokenization.py" the dataset the_old_english_dataset.csv in the directory to get vocab_and_pairs.pkl
+
+Run "python3 procedure.py" to start training and/or doing inference. There are various variables in procedure.py you can change to determine how many epoch you want to train, whether to use an existing model or to start a new one, what losses you want it to output, weather you want individual examples, etc. After training it will output data.pkl and model.pkl.
+
+You can put in arguments for procecdure.py to get it to do translation on a custom sentence, remember to set INFERENCE=True in the file if you want to do inference only. For example the sentence "python3 procedure.py Amen Matthew" will get it to attempt to translate that sentence. 
+
 Model: 
 
 Model Architecture for RNN with attention, English to Old English translator:
