@@ -1,7 +1,8 @@
 # CSC413-Final-Project
 
-Introduction to the deep learning model we're building
-Model: - figure/diagram of the model architecture that demonstrates understanding of the steps involved in computing the forward pass - Count the number of parameters in the model, and a description of where the parameters come from - Examples of how the model performs on two actual examples from the test set: one successful and one unsuccessful
+An encoder-decoder RNN with attention model that aims to translate English sentences into Old English. 
+
+Model: 
 
 Model Architecture for RNN with attention, English to Old English translator:
 ![English to Old English RNN with attention translator](ModelArchitecture.jpg)
@@ -13,23 +14,21 @@ Hyperparameters:
     vocab_size_english = 8740
     vocab_size_old_english = 13774
 
-Parameter sizes:
+Parameters sizes and where they come from:
 
-    english_embeddings = vocab_size_english * embedding_dim
-    old_english_embeddings = vocab_size_old_english * embedding_dim
+    english_embeddings = vocab_size_english * embedding_dim # embedding of english words 
+    old_english_embeddings = vocab_size_old_english * embedding_dim # embedding of old english words
 
-    u = embedding_dim * hidden_dim
+    u = embedding_dim * hidden_dim # encoder input-to-hidden weights
+    w = hidden_dim * hidden_dim # encoder hidden-to-hidden weights
+    b = hidden_dim # encoder hidden layer biases
 
-    w = hidden_dim * hidden_dim
+    u_decoder = (embedding_dim + hidden_dim) * hidden_dim # decoder input-to-hidden weights
+    w_decoder = hidden_dim * hidden_dim # decoder hidden-to-hidden weights
+    b_decoder = hidden_dim  # decoder hidden layer biases
 
-    b = hidden_dim
-
-    u_decoder = (embedding_dim + hidden_dim) * hidden_dim
-    w_decoder = hidden_dim * hidden_dim
-    b_decoder = hidden_dim
-
-    v = hidden_dim * vocab_size_old_english
-    c = vocab_size_old_english
+    v = hidden_dim * vocab_size_old_english # decoder output weights 
+    c = vocab_size_old_english # decoder output biases 
 
 total number of parameters:
 
@@ -39,7 +38,7 @@ evaulated:
 
     (8740 * 16) + (13774 * 16) + (16 * 32) + ((16 + 32) * 32) + 2 * (32^2) + 2 * (32) + (32 * 13774) + 13774 = 818926
 
-The total number of parameters in the model is 818926
+The total number of parameters in the model is 818926. 
 
 A test set example of a partially successful translation:
 
@@ -53,21 +52,39 @@ A test set example of a failed translation:
     Old English output (predicted): ['forþon', 'ic', 'engel', 'feor', 'ac', 'ic', 'on', 'þam', 'burgwarum', 'nægla', 'ymbutan', 'on', 'þritig', 'wintergerimes', 'weoruld', 'hyldo', 'ge', 'on', 'þyssum', 'willum', 'þæs', 'gehyran', 'habbað', 'we', 'me', 'an', 'ne', 'magun', 'willan', 'in', 'godcundum', 'secga', 'dæda']
     Old English output (ground truth): ['uton', 'gan', 'on', 'þysne', 'weald', 'innan', 'on', 'þisses', 'holtes', 'hleo']
 
-Data: - Describe the source of your data - Provide summary statistics of your data to help interpret your results (similar to in the proposal) - Describe how you transformed the data (e.g. any data augmentation techniques) - If appropriate to your project, describe how the train/validation/test set was split. (Note that splitting the training/validation/test set is not always straightforward!)
+Data:
 
-. The training/valid/test sets were split 80\%/10\%/10\% randomly from all of the sentence pairs.
+Our data comes from https://www.kaggle.com/datasets/alejopaullier/the-old-english-texts/data and we downloaded it as a CSV file and put it into this directory before processing it with tokenization.py. The original CSV file had supposedly 26,000 sentence pairs across around 2,210 paragraph pairs, while we only extracted 3,910 useable sentence pairs with tokenization.py. We used regex to split each paragraph indivudally into sentences, and we discarded any paragraphs which have different number of sentences in an attempt to avoid mismatches. All of the text was converted to lowercase and special characters were generally discarded so that sentences became an array of lowercase words with no punctuation. The training/valid/test sets were split 80\%/10\%/10\% randomly from all of the sentence pairs. 
 
-Training: - The training curve of your final model - A description how you tuned hyper-parameters
+Training: 
 
 Training curve: 
 ![Model Loss Over 30 Epochs of Training](Model-Loss-Over-30-Epochs-of-Training.png)
 
-Results: - Describe the quantitative measure that you are using to evaluate your result - Describe the quantitative and qualitative results - A justification that your implemented method performed reasonably, given the difficulty of the problem—or a hypothesis for why it doesn’t (this is extremely important)
+We tried tuning hyperparameters for  up and down to minize valid loss but they do not seem to bring it down and the pattern is that valid trends upwards as the model trends more, so we just set them at 16 and 32 which was enough for the model to at least memorize training data while not being too slow to train. Though initally we did set the learning rate too high at 0.05 which caused the model's training loss to increase over time, so we set it lower at 0.002 which meant that the model learnt at a reasonable pace while the training loss still trended lower over time.
 
-Ethical Consideration: - Description of a use of the system that could give rise to ethical issues. Are there limitations of your model? Your training data?
+Results:
+
+We used mean cross entropy loss to quantitatively measure our result because that was what we used for gradient descent on the model. Although training loss reached a somewhat reasonable (but not good) amount of 2, valid and test loss went up to over 12 after 30 epochs of training. Qualitative some of the training output were an exact match to the ground truth:
+
+    English input sentence: ['then', 'came', 'the', 'morning-shine', 'brightest', 'of', 'beacons', 'over', 'the', 'water', 'holy', 'from', 'the', 'gloaming']
+    Old English output (predicted): ['þa', 'com', 'morgentorht', 'beacna', 'beorhtost', 'ofer', 'breomo', 'sneowan', 'halig', 'of', 'heolstre']
+    Old English output (ground truth): ['þa', 'com', 'morgentorht', 'beacna', 'beorhtost', 'ofer', 'breomo', 'sneowan', 'halig', 'of', 'heolstre']
+
+However when it came to the valid and test sets none of the results were impressive and it was very wrong most of the time and even "good" results were bad:
+
+    English input sentence: ['hrothgar', 'gave', 'reply', 'the', 'helmet', 'of', 'the', 'scyldings']
+    Old English output (predicted): ['hroðgar', 'maþelode', 'and', 'fah', 'warað', 'rodera', 'wita', 'ond', 'forþon', 'nis', 'nu', 'hafað', 'fæder', 'mid', 'frean', 'eac']
+    Old English output (ground truth): ['hroðgar', 'maþelode', 'helm', 'scyldinga']
+
+The model only successfully translated the first 3 English words "hrothgar gave reply" into their Old English counterparts "hroðgar maþelode" before outputing nonsense. 
+
+The leading hypothesis for why the model performed so poorly regardless of hyperparameters was the sparsity of training data, as around 3900 sentence pairs (many of them incorrect) is not generally enough for a model to do general translation. Successful examples of even simple translation models had hundreds of thousands and even millions of sentence pairs, so it seems clear that 3900 sentence pairs was nearly enough for a model to memorize the underlying complexity when it comes to language translation. 
+
+Ethical Consideration:
 
 When considering potential ethical issues that could result from the use of this model, there is the potential for malicious use with concealing information and making believable fake information. With concealing information, this ties into how censorship is handled in online settings, with certain phrases and words not being allowed to be used. Often, people who wish to bypass such censorship resort to exploring its limitations and trying different combinations of characters or words in an attempt to find unhandled edge cases that would allow them to convey the prohibited message. It is likely that many such implementations expect to only deal with English or other modern languages so the use of old English may be able to bypass some restrictions. Additionally, having something that can be considered unexpected behaviour can be used as a tool for figuring out how these systems works. Users can try various combinations with characters and old English words in an attempt to deduce how it works and in rare cases how it can be exploited. Another problem that can arise is the generation of old English to serve a harmful purpose. One such situation could be the use of old English as a scamming tool. Many scamming stories involve people willing to believe anything that a scammer tells them. With the ability to generate Old English text, they can make their stories and claims more believable. For example, if they wanted to make claims about being part of some powerful family with great religious importance, they could generate Old English text to back up their claims.
 
-Authors
-
-- A description of how the work was split—i.e. who did what in this project.
+Authors:
+- Justin Tran: final report (most of the writing), dataset selection, first version of procedure.py, model architecture figure, Ethical Consideration portion of this README, 
+- Mingze Li: final report (some of the writing), tokenization.py, debugging and improving procedure.py, model training and tuning, model loss graph, most of this README
